@@ -1,0 +1,518 @@
+{% extends "base.html" %}
+
+{% macro opportunity_card(opportunity, vehicle, active_trip, include_closed) %}
+  {% set back_url = url_for('vehicle', vehicle_id=vehicle.vehicle_id, include_closed=1 if include_closed else None) %}
+  <article class="operator-card">
+    <div class="card-head">
+      <div>
+        <h3>{{ opportunity.part_name }}</h3>
+        {% if opportunity.is_discovery %}
+          <p class="subline">🔍 Inspect, don't buy yet</p>
+        {% endif %}
+      </div>
+      <div class="badge-stack">
+        {% if opportunity.is_discovery %}
+          <span class="lane-badge lane-explore">discovery: {{ opportunity.discovery_tier or 'low' }}</span>
+        {% else %}
+          <span class="lane-badge lane-{{ opportunity.opportunity_lane or 'unknown' }}">{{ opportunity.opportunity_lane or 'unknown' }}</span>
+        {% endif %}
+        <span class="status-chip status-{{ opportunity.operator_status }}">{{ opportunity.operator_status }}</span>
+      </div>
+    </div>
+
+    {% if opportunity.is_discovery %}
+      <div class="note neutral-note">
+        Discovery priority {{ opportunity.discovery_priority|pct }}/100 &middot; unknown market, worth checking.
+        {% if opportunity.discovery_tags %}
+          <div class="status-strip compact-strip">
+            {% for tag in opportunity.discovery_tags %}
+              <span class="badge">{{ tag.replace('_', ' ') }}</span>
+            {% endfor %}
+          </div>
+        {% endif %}
+      </div>
+    {% endif %}
+
+    {% if opportunity.market_queue_item %}
+      <div class="note queue-note status-{{ opportunity.market_queue_item.status }}">
+        Market queue: {{ opportunity.market_queue_item.status }}
+        {% if opportunity.market_queue_item.result_message %} &middot; {{ opportunity.market_queue_item.result_message }}{% endif %}
+        {% if opportunity.market_queue_item.result_opportunity_id %}
+          &middot;
+          <a class="inline-link" href="{{ url_for('opportunity', opportunity_id=opportunity.market_queue_item.result_opportunity_id) }}">view result</a>
+        {% endif %}
+      </div>
+    {% endif %}
+
+    <dl class="stats-grid">
+      <div>
+        <dt>Estimated resale</dt>
+        <dd>{{ opportunity.estimated_resale|money }}</dd>
+      </div>
+      <div>
+        <dt>Estimated net</dt>
+        <dd>{{ opportunity.estimated_net_profit|money }}</dd>
+      </div>
+      <div>
+        <dt>Score</dt>
+        <dd>{{ opportunity.score|pct }}</dd>
+      </div>
+      <div>
+        <dt>Urgency</dt>
+        <dd>{{ opportunity.urgency_score|pct }}</dd>
+      </div>
+      <div>
+        <dt>Confidence</dt>
+        <dd>{{ opportunity.confidence|pct }}</dd>
+      </div>
+      <div>
+        <dt>Evidence</dt>
+        <dd>{{ opportunity.evidence_status or "unknown" }}</dd>
+      </div>
+    </dl>
+
+    {% if opportunity.catalog_intel %}
+      <div class="note neutral-note">
+        <strong>RockAuto catalog:</strong>
+        {% if opportunity.catalog_intel.brand %}{{ opportunity.catalog_intel.brand }} {% endif %}
+        {% if opportunity.catalog_intel.aftermarket_part_number %}#{{ opportunity.catalog_intel.aftermarket_part_number }} {% endif %}
+        {% if opportunity.catalog_intel.new_price is not none %}· new {{ opportunity.catalog_intel.currency or "" }} {{ opportunity.catalog_intel.new_price|money }}{% endif %}
+        <span class="muted">(prior, not market proof)</span>
+      </div>
+    {% endif %}
+
+    {% if opportunity.contradiction_warning %}
+      <div class="note warning-note">{{ opportunity.contradiction_warning }}</div>
+    {% endif %}
+
+    {% if opportunity.why_pick %}
+      <div class="note neutral-note">
+        <strong>{{ 'Why inspect this:' if opportunity.is_discovery else 'Why pick this:' }}</strong> {{ opportunity.why_pick }}
+      </div>
+    {% endif %}
+    {% if opportunity.what_to_verify_in_yard %}
+      <div class="note neutral-note">
+        <strong>What to verify:</strong>
+        <ul class="plain-list">
+          {% for note in opportunity.what_to_verify_in_yard %}
+            <li>{{ note }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+    {% if opportunity.is_discovery and opportunity.data_to_collect %}
+      <div class="note neutral-note">
+        <strong>Data to collect:</strong>
+        <ul class="plain-list">
+          {% for note in opportunity.data_to_collect %}
+            <li>{{ note }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+
+    {% if opportunity.is_discovery %}
+      {% if opportunity.can_research_market and not opportunity.market_queue_item %}
+        <form method="post" action="{{ url_for('vehicle_research_queue_add', vehicle_id=vehicle.vehicle_id) }}">
+          <input type="hidden" name="request_kind" value="discovery_opportunity">
+          <input type="hidden" name="opportunity_id" value="{{ opportunity.opportunity_id }}">
+          <input type="hidden" name="vehicle_part_id" value="{{ opportunity.vehicle_part_id }}">
+          <input type="hidden" name="part_name" value="{{ opportunity.part_name }}">
+          <input type="hidden" name="next" value="{{ back_url }}">
+          <button class="secondary-button full-width-button" type="submit">
+            Add to market queue{% if opportunity.research_recommended %} - recommended{% endif %}
+          </button>
+        </form>
+      {% elif opportunity.no_market_found %}
+        <div class="note neutral-note">No market evidence found yet. Keep inspecting and collecting field data.</div>
+      {% endif %}
+    {% elif opportunity.market_validated and opportunity.market_sold_count %}
+      <div class="note neutral-note">
+        Market validated: {{ opportunity.market_sold_count }} sold, median {{ opportunity.median_sold_price|money }}, est. net {{ opportunity.estimated_net_profit|money }}.
+      </div>
+    {% endif %}
+
+    {% if active_trip %}
+      {% if opportunity.in_active_trip %}
+        <div class="note neutral-note">Already in active trip ({{ opportunity.active_trip_item_status }}).</div>
+      {% else %}
+        <form method="post" action="{{ url_for('trip_add_opportunity', trip_id=active_trip.id, opportunity_id=opportunity.opportunity_id) }}">
+          <input type="hidden" name="next" value="{{ back_url }}">
+          <button class="secondary-button full-width-button" type="submit">Add to active trip</button>
+        </form>
+      {% endif %}
+    {% endif %}
+
+    <div class="quick-actions">
+      {% if 'planned' in opportunity.quick_status_actions %}
+        <form method="post" action="{{ url_for('opportunity_status', opportunity_id=opportunity.opportunity_id) }}">
+          <input type="hidden" name="operator_status" value="planned">
+          <input type="hidden" name="next" value="{{ back_url }}">
+          <button class="secondary-button" type="submit">Mark planned</button>
+        </form>
+      {% endif %}
+    </div>
+
+    <a class="tap-button" href="{{ url_for('opportunity', opportunity_id=opportunity.opportunity_id) }}">View full opportunity</a>
+  </article>
+{% endmacro %}
+
+{% block content %}
+  {% set back_url = url_for('vehicle', vehicle_id=vehicle.vehicle_id, include_closed=1 if include_closed else None) %}
+  <section class="section-block">
+    <div class="section-title-row">
+      <div>
+        <a class="back-link" href="{{ url_for('branch', branch_id=vehicle.branch_id, include_closed=1 if include_closed else None) }}">Back to vehicles</a>
+        <h2>{{ vehicle.year }} {{ vehicle.make }} {{ vehicle.model }}</h2>
+        <p class="subline">{{ vehicle.trim or "Trim unknown" }} &middot; {{ vehicle.branch_name }}</p>
+      </div>
+      {% if vehicle.has_contradiction %}
+        <div class="badge-stack">
+          <span class="lane-badge lane-explore">⚠ contradiction</span>
+        </div>
+      {% endif %}
+    </div>
+
+    <article class="operator-card vehicle-card">
+      {% if vehicle.image_url %}
+        <img class="vehicle-photo vehicle-photo-large" src="{{ vehicle.image_url }}" alt="{{ vehicle.year }} {{ vehicle.make }} {{ vehicle.model }}" loading="lazy">
+      {% else %}
+        <div class="vehicle-photo vehicle-photo-large placeholder-photo">No photo</div>
+      {% endif %}
+
+      <dl class="stats-grid">
+        <div>
+          <dt>Opportunities</dt>
+          <dd>{{ vehicle.opportunity_count }}</dd>
+        </div>
+        <div>
+          <dt>Estimated net</dt>
+          <dd>{{ vehicle.estimated_total_net|money }}</dd>
+        </div>
+        <div>
+          <dt>Best score</dt>
+          <dd>{{ vehicle.best_score|pct }}</dd>
+        </div>
+        <div>
+          <dt>Best urgency</dt>
+          <dd>{{ vehicle.best_urgency|pct }}</dd>
+        </div>
+      </dl>
+
+      {% if vehicle.vehicle_url %}
+        <a class="inline-link" href="{{ vehicle.vehicle_url }}" target="_blank" rel="noreferrer">Open Kenny listing</a>
+      {% endif %}
+    </article>
+  </section>
+
+  {% if active_trip and high_chance %}
+    <section class="section-block">
+      <article class="operator-card">
+        <p class="subline">Active trip: {{ active_trip.branch_name or "Any branch" }}</p>
+        <form method="post" action="{{ url_for('trip_add_vehicle', trip_id=active_trip.id, vehicle_id=vehicle.vehicle_id) }}">
+          <input type="hidden" name="next" value="{{ back_url }}">
+          <button class="tap-button" type="submit">Add all high chance pulls to trip</button>
+        </form>
+      </article>
+    </section>
+  {% endif %}
+
+  <section class="section-block">
+    <div class="section-title-row">
+      <div>
+        <h2>Market Research Queue</h2>
+        <p class="subline">Add parts from this vehicle, then start one batch and let the page refresh while results land.</p>
+      </div>
+      <div class="badge-stack">
+        <span class="badge">queued: {{ market_research_queue_counts.queued or 0 }}</span>
+        <span class="badge">researching: {{ market_research_queue_counts.researching or 0 }}</span>
+        <span class="badge">done: {{ market_research_queue_counts.completed or 0 }}</span>
+      </div>
+    </div>
+    <article class="operator-card">
+      {% if market_research_queue_items %}
+        {% if market_research_queue_counts.queued %}
+          <form method="post" action="{{ url_for('vehicle_research_queue_start', vehicle_id=vehicle.vehicle_id) }}">
+            <input type="hidden" name="next" value="{{ back_url }}">
+            <button class="tap-button" type="submit">Start market research queue</button>
+          </form>
+        {% endif %}
+        {% if auto_refresh_market_queue %}
+          <div class="note neutral-note">Queue is active. This page refreshes automatically while items move from researching to done.</div>
+        {% endif %}
+        <div class="manual-check-table queue-table">
+          <div class="manual-check-head">
+            <span>Part</span><span>Type</span><span>Status</span><span>Result</span>
+          </div>
+          {% for item in market_research_queue_items %}
+            <div class="manual-check-line">
+              <span class="manual-check-part">{{ item.part_name }}</span>
+              <span class="muted">{{ item.request_kind_label }}</span>
+              <span><span class="status-chip status-{{ item.status }}">{{ item.status }}</span></span>
+              <span>
+                {% if item.result_opportunity_id %}
+                  <a class="inline-link" href="{{ url_for('opportunity', opportunity_id=item.result_opportunity_id) }}">open</a>
+                {% elif item.result_message %}
+                  {{ item.result_message }}
+                {% elif item.error_message %}
+                  {{ item.error_message }}
+                {% else %}
+                  -
+                {% endif %}
+              </span>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="muted">No queued parts yet. Add discovery targets or free candidate ideas below.</p>
+      {% endif %}
+    </article>
+  </section>
+
+  <section class="section-block">
+    <div class="section-title-row">
+      <h2>High chance pulls</h2>
+      <span class="muted">{{ high_chance|length }}</span>
+    </div>
+    {% if high_chance %}
+      <div class="card-list">
+        {% for opportunity in high_chance %}
+          {{ opportunity_card(opportunity, vehicle, active_trip, include_closed) }}
+        {% endfor %}
+      </div>
+    {% else %}
+      <article class="operator-card empty-card">
+        <p>No high confidence pulls for this vehicle yet.</p>
+      </article>
+    {% endif %}
+  </section>
+
+  <section class="section-block">
+    <div class="section-title-row">
+      <h2>Discovery targets</h2>
+      <span class="muted">{{ explore|length }}</span>
+    </div>
+    <p class="muted">Inspect and collect data on hidden / interior / option-specific parts — even without proven market data.</p>
+    {% if explore %}
+      <div class="card-list">
+        {% for opportunity in explore %}
+          {{ opportunity_card(opportunity, vehicle, active_trip, include_closed) }}
+        {% endfor %}
+      </div>
+    {% else %}
+      <article class="operator-card empty-card">
+        <p>No discovery targets flagged for this vehicle.</p>
+      </article>
+    {% endif %}
+  </section>
+
+  <section class="section-block">
+    <div class="section-title-row">
+      <div>
+        <h2>Free candidate ideas</h2>
+        <p class="subline">Catalog + discovery heuristics. Free — no searches used until you press a research button.</p>
+      </div>
+      <span class="muted">{{ candidate_ideas|length }}</span>
+    </div>
+
+    <form method="post" action="{{ url_for('vehicle_generate_candidates', vehicle_id=vehicle.vehicle_id) }}">
+      <input type="hidden" name="next" value="{{ back_url }}">
+      <button class="secondary-button full-width-button" type="submit">Generate &amp; save discovery candidates (free)</button>
+    </form>
+
+    {% if candidate_ideas %}
+      <div class="card-list">
+        {% for idea in candidate_ideas %}
+          <article class="operator-card">
+            <div class="card-head">
+              <div>
+                <h3>{{ idea.part_name }}</h3>
+                <p class="subline">Free candidate</p>
+              </div>
+              <div class="badge-stack">
+                <span class="lane-badge lane-{{ 'exploit' if idea.candidate_type == 'exploit' else 'explore' }}">{{ idea.candidate_type }}</span>
+                {% if idea.discovery_tier %}<span class="badge">discovery: {{ idea.discovery_tier }}</span>{% endif %}
+              </div>
+            </div>
+
+            <dl class="stats-grid">
+              <div><dt>Yard price</dt><dd>{{ idea.yard_price|money }}</dd></div>
+              <div><dt>Default relevance</dt><dd>{{ idea.default_relevance or "-" }}</dd></div>
+              {% if idea.discovery_priority is not none %}
+                <div><dt>Discovery priority</dt><dd>{{ idea.discovery_priority|pct }}/100</dd></div>
+              {% endif %}
+            </dl>
+
+            {% if idea.why_inspect %}
+              <div class="note neutral-note"><strong>Why inspect:</strong> {{ idea.why_inspect }}</div>
+            {% endif %}
+            {% if idea.catalog_intel %}
+              <div class="note neutral-note">
+                <strong>RockAuto catalog:</strong>
+                {% if idea.catalog_intel.brand %}{{ idea.catalog_intel.brand }} {% endif %}
+                {% if idea.catalog_intel.aftermarket_part_number %}#{{ idea.catalog_intel.aftermarket_part_number }} {% endif %}
+                {% if idea.catalog_intel.new_price is not none %}· new {{ idea.catalog_intel.currency or "" }} {{ idea.catalog_intel.new_price|money }}{% endif %}
+                <span class="muted">(prior, not market proof)</span>
+              </div>
+            {% endif %}
+
+            {% if idea.market_queue_item %}
+              <div class="note queue-note status-{{ idea.market_queue_item.status }}">
+                Market queue: {{ idea.market_queue_item.status }}
+                {% if idea.market_queue_item.result_message %} &middot; {{ idea.market_queue_item.result_message }}{% endif %}
+                {% if idea.market_queue_item.result_opportunity_id %}
+                  &middot;
+                  <a class="inline-link" href="{{ url_for('opportunity', opportunity_id=idea.market_queue_item.result_opportunity_id) }}">view result</a>
+                {% endif %}
+              </div>
+            {% endif %}
+            <form method="post" action="{{ url_for('vehicle_research_queue_add', vehicle_id=vehicle.vehicle_id) }}">
+              <input type="hidden" name="request_kind" value="vehicle_part">
+              <input type="hidden" name="vehicle_part_id" value="{{ idea.vehicle_part_id }}">
+              <input type="hidden" name="part_name" value="{{ idea.part_name }}">
+              <input type="hidden" name="next" value="{{ back_url }}">
+              <button class="tap-button" type="submit">
+                {% if idea.market_queue_item %}Add again to queue{% else %}Add to market queue{% endif %}
+              </button>
+            </form>
+            <p class="subline">Research costs 1 search · comps are LLM filtered before scoring.</p>
+
+            <div class="quick-actions">
+              {% for status in ['found', 'missing', 'damaged'] %}
+                <form method="post" action="{{ url_for('vehicle_add_part', vehicle_id=vehicle.vehicle_id) }}">
+                  <input type="hidden" name="part_name" value="{{ idea.part_name }}">
+                  <input type="hidden" name="outcome" value="{{ status }}">
+                  <input type="hidden" name="next" value="{{ back_url }}">
+                  <button class="secondary-button" type="submit">Mark {{ status }}</button>
+                </form>
+              {% endfor %}
+            </div>
+            <form method="post" action="{{ url_for('vehicle_add_part', vehicle_id=vehicle.vehicle_id) }}">
+              <input type="hidden" name="part_name" value="{{ idea.part_name }}">
+              <input type="hidden" name="outcome" value="unknown">
+              <input type="hidden" name="next" value="{{ back_url }}">
+              <button class="secondary-button full-width-button" type="submit">Save as discovery note (no research)</button>
+            </form>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <article class="operator-card empty-card"><p>No free candidate ideas to show.</p></article>
+    {% endif %}
+  </section>
+
+  <section class="section-block">
+    <h2>Check parts manually</h2>
+    <article class="operator-card">
+      <p class="subline">Inside the car, log any part — even ones the system didn't suggest — and optionally research it.</p>
+      <form class="feedback-form" method="post" action="{{ url_for('vehicle_check_part', vehicle_id=vehicle.vehicle_id) }}">
+        <label class="inline-check">
+          <input id="physically-there-toggle" type="checkbox" name="physically_there" value="on" checked>
+          <span><strong>Physically there / can inspect now</strong></span>
+        </label>
+        <p class="subline">Leave this checked if you're at the car. Uncheck it to save a remote research report without claiming the part is present, missing, or fully inspectable.</p>
+        <label>
+          <span>Part (catalog search)</span>
+          <input type="text" name="part_name" list="part-catalog-list" placeholder="Start typing: glove box, sun visor, module…" required>
+        </label>
+        <label><span>Notes</span><textarea name="notes" rows="2" placeholder="Condition, location, anything useful."></textarea></label>
+        <div class="manual-check-row physical-only-fields">
+          <label class="inline-check">
+            <input type="checkbox" name="present" value="on" checked>
+            <span>Present?</span>
+          </label>
+          <label>
+            <span>State</span>
+            <select name="state">
+              {% for state in manual_check_states %}<option value="{{ state }}">{{ state }}</option>{% endfor %}
+            </select>
+          </label>
+        </div>
+        <label><span>OEM / part number (optional)</span><input type="text" name="oem" placeholder="e.g. 51169123456"></label>
+        <div class="manual-check-row">
+          <label><span>Side</span><input type="text" name="side" placeholder="L / R"></label>
+          <label><span>Color</span><input type="text" name="color" placeholder="black…"></label>
+          <label><span>Trim</span><input type="text" name="trim" placeholder="SE…"></label>
+        </div>
+        <label class="inline-check">
+          <input type="checkbox" name="research" value="on">
+          <span><strong>Research market? (1 search)</strong> — comps are LLM filtered before scoring.</span>
+        </label>
+        <input type="hidden" name="next" value="{{ back_url }}">
+        <button class="tap-button primary-button" type="submit">Add / Research market (1 search)</button>
+      </form>
+      <datalist id="part-catalog-list">
+        {% for part in part_catalog %}<option value="{{ part.part_name }}"></option>{% endfor %}
+      </datalist>
+    </article>
+
+    {% if manual_checks %}
+      <article class="operator-card">
+        <h3>Manually checked parts</h3>
+        <div class="manual-check-table">
+          <div class="manual-check-head">
+            <span>Part</span><span>Mode</span><span>Present</span><span>State</span><span>Researched</span>
+          </div>
+          {% for check in manual_checks %}
+            <div class="manual-check-line">
+              <span class="manual-check-part">{{ check.part_name }}</span>
+              <span class="muted">{{ "on-site" if check.physically_there else "remote report" }}{% if check.notes %} · {{ check.notes }}{% endif %}</span>
+              <span>{% if check.present %}✓{% elif check.present is sameas false %}✕{% else %}-{% endif %}</span>
+              <span><span class="status-chip status-{{ 'pulled' if check.state in ['found','pulled'] else 'skipped' if check.state in ['missing','damaged','not_worth_pull'] else 'open' }}">{{ check.state }}</span></span>
+              <span>
+                {% if check.opportunity_id %}
+                  <a class="inline-link" href="{{ url_for('opportunity', opportunity_id=check.opportunity_id) }}">opportunity</a>
+                {% elif check.researched %}researched{% else %}-{% endif %}
+              </span>
+            </div>
+          {% endfor %}
+        </div>
+      </article>
+    {% endif %}
+  </section>
+
+  <section class="section-block">
+    <h2>Data to collect</h2>
+    <article class="operator-card">
+      <p class="subline">Quick checklist while you are at the vehicle (not saved yet).</p>
+      <ul class="checklist">
+        {% for item in data_to_collect_checklist %}
+          <li>
+            <label>
+              <input type="checkbox">
+              <span>{{ item }}</span>
+            </label>
+          </li>
+        {% endfor %}
+      </ul>
+    </article>
+  </section>
+  {% if auto_refresh_market_queue %}
+    <script>
+      window.setTimeout(function () {
+        window.location.reload();
+      }, 2500);
+    </script>
+  {% endif %}
+  <script>
+    (function () {
+      var toggle = document.getElementById("physically-there-toggle");
+      if (!toggle) {
+        return;
+      }
+      var groups = document.querySelectorAll(".physical-only-fields");
+      function syncPhysicalMode() {
+        var enabled = !!toggle.checked;
+        groups.forEach(function (group) {
+          group.style.opacity = enabled ? "1" : "0.55";
+          var controls = group.querySelectorAll("input, select, textarea");
+          controls.forEach(function (control) {
+            control.disabled = !enabled;
+          });
+        });
+      }
+      toggle.addEventListener("change", syncPhysicalMode);
+      syncPhysicalMode();
+    }());
+  </script>
+{% endblock %}

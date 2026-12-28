@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block content %}
+  <section class="section-block">
+    <div class="section-title-row">
+      <div>
+        {% if branch_id %}
+          <a class="back-link" href="{{ url_for('index') }}">Back to branches</a>
+        {% else %}
+          <a class="back-link" href="{{ url_for('index') }}">Home</a>
+        {% endif %}
+        <h2>{{ page_title }}</h2>
+      </div>
+      <span class="muted">{{ vehicles|length }} cars</span>
+    </div>
+
+    <p class="muted">Browse all scraped cars. This page never spends a sold-comps search.</p>
+
+    <form class="catalogue-filters" method="get">
+      {% if branch_id %}<input type="hidden" name="view" value="catalogue">{% endif %}
+      <label>
+        <span>Sort by</span>
+        <select name="sort" onchange="this.form.submit()">
+          {% for value, label in sort_options %}
+            <option value="{{ value }}" {% if value == sort %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      {% if not branch_id and branch_options %}
+        <label>
+          <span>Branch</span>
+          <select name="branch" onchange="this.form.submit()">
+            <option value="">All branches</option>
+            {% for b in branch_options %}
+              <option value="{{ b.branch_id }}">{{ b.branch_name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      {% endif %}
+    </form>
+
+    <div class="card-list">
+      {% for v in vehicles %}
+        <article class="operator-card vehicle-card">
+          <a class="vehicle-photo-link" href="{{ url_for('vehicle', vehicle_id=v.vehicle_id) }}">
+            {% if v.image_url %}
+              <img class="vehicle-photo" src="{{ v.image_url }}" alt="{{ v.year }} {{ v.make }} {{ v.model }}" loading="lazy">
+            {% else %}
+              <div class="vehicle-photo placeholder-photo">No photo</div>
+            {% endif %}
+          </a>
+          <div class="card-head">
+            <div>
+              <h3>{{ v.year }} {{ v.make }} {{ v.model }}</h3>
+              <p class="subline">{{ v.branch_name }}{% if v.days_on_yard is not none %} &middot; {{ v.days_on_yard }} days on yard{% endif %}</p>
+            </div>
+            <div class="badge-stack">
+              <span class="badge">{{ v.opportunity_count }} opps</span>
+            </div>
+          </div>
+
+          <div class="status-strip compact-strip">
+            <span class="status-chip status-checked">researched: {{ v.researched_count }}</span>
+            <span class="status-chip status-open">discovery: {{ v.discovery_count }}</span>
+            {% if v.mm_commonness > 1 %}<span class="badge">{{ v.mm_commonness }} like this</span>{% endif %}
+          </div>
+
+          <a class="tap-button" href="{{ url_for('vehicle', vehicle_id=v.vehicle_id) }}">Open vehicle</a>
+          <form method="post" action="{{ url_for('vehicle_generate_candidates', vehicle_id=v.vehicle_id) }}">
+            <input type="hidden" name="next" value="{{ url_for('vehicle', vehicle_id=v.vehicle_id) }}">
+            <button class="secondary-button full-width-button" type="submit">Research vehicle candidates (free)</button>
+          </form>
+        </article>
+      {% else %}
+        <article class="operator-card empty-card"><p>No vehicles found.</p></article>
+      {% endfor %}
+    </div>
+  </section>
+{% endblock %}

@@ -1,0 +1,244 @@
+{% extends "base.html" %}
+{% block content %}
+  <section class="section-block">
+    <div class="section-title-row">
+      <div>
+        <a class="back-link" href="{{ url_for('branch', branch_id=opportunity.branch_id) }}">Back to branch</a>
+        <h2>{{ opportunity.year }} {{ opportunity.make }} {{ opportunity.model }}</h2>
+        <p class="subline">{{ opportunity.part_name }}</p>
+      </div>
+      <div class="badge-stack">
+        <span class="lane-badge lane-{{ opportunity.opportunity_lane or 'unknown' }}">{{ opportunity.opportunity_lane or 'unknown' }}</span>
+        <span class="status-chip status-{{ opportunity.operator_status }}">{{ opportunity.operator_status }}</span>
+      </div>
+    </div>
+
+    <article class="operator-card">
+      <dl class="detail-grid">
+        <div><dt>Branch</dt><dd>{{ opportunity.branch_name }}</dd></div>
+        <div><dt>Trim</dt><dd>{{ opportunity.trim or "-" }}</dd></div>
+        <div><dt>Operator status</dt><dd>{{ opportunity.operator_status }}</dd></div>
+        <div><dt>Status updated</dt><dd>{{ opportunity.operator_status_updated_at or "-" }}</dd></div>
+        <div><dt>Yard price</dt><dd>{{ opportunity.kenny_price|money }}</dd></div>
+        <div><dt>Core price</dt><dd>{{ opportunity.core_price|money }}</dd></div>
+        <div><dt>Estimated resale</dt><dd>{{ opportunity.estimated_resale|money }}</dd></div>
+        <div><dt>Estimated net</dt><dd>{{ opportunity.estimated_net_profit|money }}</dd></div>
+        <div><dt>Final score</dt><dd>{{ opportunity.score|score }}</dd></div>
+        <div><dt>Urgency</dt><dd>{{ opportunity.urgency_score|score }}</dd></div>
+        <div><dt>Confidence</dt><dd>{{ opportunity.confidence|score }}</dd></div>
+        <div><dt>Evidence</dt><dd>{{ opportunity.evidence_status or "-" }}</dd></div>
+      </dl>
+      {% if opportunity.vehicle_url %}
+        <a class="inline-link" href="{{ opportunity.vehicle_url }}" target="_blank" rel="noreferrer">Open vehicle listing</a>
+      {% endif %}
+      {% if opportunity.operator_notes %}
+        <div class="note neutral-note">Operator notes: {{ opportunity.operator_notes }}</div>
+      {% endif %}
+    </article>
+  </section>
+
+  {% if catalog_intel %}
+    <section class="section-block">
+      <h2>RockAuto catalog intelligence</h2>
+      <article class="operator-card">
+        <p class="subline">Catalog/prior data only — not market or resale proof. Use it to refine the search query.</p>
+        {% for intel in catalog_intel %}
+          <div class="catalog-intel-row">
+            {% if intel.image_url %}
+              <a href="{{ intel.source_url or intel.image_url }}" target="_blank" rel="noreferrer">
+                <img class="catalog-part-photo" src="{{ intel.image_url }}" alt="{{ intel.part_name }}" loading="lazy">
+              </a>
+            {% endif %}
+            <dl class="detail-grid">
+              <div><dt>Part</dt><dd>{{ intel.part_name or "-" }}</dd></div>
+              <div><dt>Brand</dt><dd>{{ intel.brand or "-" }}</dd></div>
+              <div><dt>Part number</dt><dd>{{ intel.aftermarket_part_number or "-" }}</dd></div>
+              <div><dt>Grade</dt><dd>{{ intel.part_grade or "-" }}</dd></div>
+              <div><dt>New price</dt><dd>{% if intel.new_price is not none %}{{ intel.currency or "" }} {{ intel.new_price|money }}{% else %}-{% endif %}</dd></div>
+              <div><dt>Category</dt><dd>{{ intel.category or "-" }}</dd></div>
+            </dl>
+          </div>
+          {% if intel.fitment_notes %}<div class="note neutral-note">Fitment: {{ intel.fitment_notes }}</div>{% endif %}
+          {% if intel.source_url %}<a class="inline-link" href="{{ intel.source_url }}" target="_blank" rel="noreferrer">View on RockAuto</a>{% endif %}
+          {% if not loop.last %}<hr class="catalog-divider">{% endif %}
+        {% endfor %}
+      </article>
+    </section>
+  {% endif %}
+
+  <section class="section-block">
+    <h2>Fetch RockAuto catalog</h2>
+    <article class="operator-card">
+      <p class="subline">Free catalog prior (OEM/aftermarket numbers, new price, photos). Calls RockAuto, not SoldComps — no SoldComps spent.</p>
+      <form class="feedback-form" method="post" action="{{ url_for('opportunity_fetch_rockauto', opportunity_id=opportunity.opportunity_id) }}">
+        <label><span>Engine (e.g. 2.4L)</span><input type="text" name="engine" placeholder="2.4L"></label>
+        <label><span>RockAuto category (e.g. Interior, Body &amp; Lamp Assembly)</span><input type="text" name="category" placeholder="Interior"></label>
+        <label><span>RockAuto part name</span><input type="text" name="part" value="{{ opportunity.part_name }}"></label>
+        <button class="secondary-button full-width-button" type="submit">Fetch &amp; store RockAuto catalog (no SoldComps)</button>
+      </form>
+    </article>
+  </section>
+
+  {% if active_trip %}
+    <section class="section-block">
+      <h2>Trip</h2>
+      <article class="operator-card">
+        <p>Active trip: <a class="inline-link" href="{{ url_for('trip', trip_id=active_trip.id) }}">{{ active_trip.branch_name or "Any branch" }}</a></p>
+        {% if active_trip_item %}
+          <div class="note neutral-note">This opportunity is already in the trip as {{ active_trip_item.trip_item_status }}.</div>
+        {% else %}
+          <form method="post" action="{{ url_for('trip_add_opportunity', trip_id=active_trip.id, opportunity_id=opportunity.opportunity_id) }}">
+            <input type="hidden" name="next" value="{{ url_for('opportunity', opportunity_id=opportunity.opportunity_id) }}">
+            <button class="secondary-button full-width-button" type="submit">Add to active trip</button>
+          </form>
+        {% endif %}
+      </article>
+    </section>
+  {% endif %}
+
+  <section class="section-block">
+    <h2>Operator Status</h2>
+    <form class="operator-card feedback-form" method="post" action="{{ url_for('opportunity_status', opportunity_id=opportunity.opportunity_id) }}">
+      <label>
+        <span>Status</span>
+        <select name="operator_status">
+          {% for status in operator_statuses %}
+            <option value="{{ status }}" {% if opportunity.operator_status == status %}selected{% endif %}>{{ status }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        <span>Operator notes</span>
+        <textarea name="operator_notes" rows="3" placeholder="Optional execution note for this opportunity.">{{ opportunity.operator_notes or "" }}</textarea>
+      </label>
+      <button class="secondary-button full-width-button" type="submit">Update status</button>
+    </form>
+  </section>
+
+  <section class="section-block">
+    <h2>Reasoning</h2>
+    <article class="operator-card">
+      <h3>Triage reason</h3>
+      <p>{{ opportunity.triage_reason or "No triage reason saved." }}</p>
+      <h3>Scoring reason</h3>
+      <p>{{ opportunity.scoring_reason or "No scoring reason saved." }}</p>
+    </article>
+  </section>
+
+  <section class="section-block">
+    <h2>Market Summary</h2>
+    <article class="operator-card">
+      <dl class="detail-grid">
+        <div><dt>Query</dt><dd>{{ opportunity.market_summary.query or "-" }}</dd></div>
+        <div><dt>Sold count</dt><dd>{{ opportunity.market_summary.sold_count or 0 }}</dd></div>
+        <div><dt>Median sold</dt><dd>{{ opportunity.market_summary.median_sold_price|money }}</dd></div>
+        <div><dt>Average sold</dt><dd>{{ opportunity.market_summary.average_sold_price|money }}</dd></div>
+        <div><dt>Min sold</dt><dd>{{ opportunity.market_summary.min_sold_price|money }}</dd></div>
+        <div><dt>Max sold</dt><dd>{{ opportunity.market_summary.max_sold_price|money }}</dd></div>
+      </dl>
+      {% if opportunity.selected_market_comps %}
+        <h3>Selected sold comps</h3>
+        <ul class="plain-list">
+          {% for comp in opportunity.selected_market_comps[:6] %}
+            <li>
+              {% if comp.url %}
+                <a class="inline-link" href="{{ comp.url }}" target="_blank" rel="noreferrer">{{ comp.title }}</a>
+              {% else %}
+                {{ comp.title }}
+              {% endif %}
+              {% if comp.sold_price is not none %} · sold {{ comp.sold_price|money }}{% endif %}
+              {% if comp.sold_date %} · {{ comp.sold_date }}{% endif %}
+              {% if comp.condition %} · {{ comp.condition }}{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    </article>
+  </section>
+
+  <section class="section-block">
+    <h2>Memory + Contradictions</h2>
+    <article class="operator-card">
+      <div class="note neutral-note">Memory risk: {{ opportunity.memory_risk_level or "unknown" }}</div>
+      {% if opportunity.memory_notes %}
+        <h3>Memory notes</h3>
+        <ul class="plain-list">
+          {% for note in opportunity.memory_notes %}
+            <li>{{ note }}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+      {% if opportunity.contradiction_notes %}
+        <h3>Contradiction notes</h3>
+        <ul class="plain-list">
+          {% for note in opportunity.contradiction_notes %}
+            <li>{{ note }}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+      {% if opportunity.what_to_verify_in_yard %}
+        <h3>What to verify in yard</h3>
+        <ul class="plain-list">
+          {% for note in opportunity.what_to_verify_in_yard %}
+            <li>{{ note }}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+      {% if opportunity.data_to_collect %}
+        <h3>Data to collect</h3>
+        <ul class="plain-list">
+          {% for note in opportunity.data_to_collect %}
+            <li>{{ note }}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    </article>
+  </section>
+
+  <section class="section-block">
+    <h2>Record Feedback</h2>
+    <form class="operator-card feedback-form" method="post" action="{{ url_for('opportunity_feedback', opportunity_id=opportunity.opportunity_id) }}">
+      <label>
+        <span>Outcome</span>
+        <select name="outcome" required>
+          {% for outcome in feedback_outcomes %}
+            <option value="{{ outcome }}">{{ outcome }}</option>
+          {% endfor %}
+        </select>
+      </label>
+
+      <label>
+        <span>Pull difficulty (1-10)</span>
+        <input type="number" name="pull_difficulty" min="1" max="10" inputmode="numeric">
+      </label>
+
+      <label>
+        <span>Time to find (minutes)</span>
+        <input type="number" name="time_to_find_minutes" min="0" step="0.5" inputmode="decimal">
+      </label>
+
+      <label>
+        <span>Time to pull (minutes)</span>
+        <input type="number" name="time_to_pull_minutes" min="0" step="0.5" inputmode="decimal">
+      </label>
+
+      <label>
+        <span>Failure type</span>
+        <select name="failure_type">
+          {% for failure_type in failure_types %}
+            <option value="{{ failure_type }}">{{ failure_type }}</option>
+          {% endfor %}
+        </select>
+      </label>
+
+      <label>
+        <span>Notes</span>
+        <textarea name="notes" rows="5" placeholder="What happened in the yard?"></textarea>
+      </label>
+
+      <div class="sticky-submit">
+        <button class="tap-button primary-button" type="submit">Save feedback</button>
+      </div>
+    </form>
+  </section>
+{% endblock %}

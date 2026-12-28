@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block content %}
+  <section class="section-block">
+    <div class="section-title-row">
+      <div>
+        <a class="back-link" href="{{ url_for('index') }}">Back to home</a>
+        <h2>{{ trip.branch_name or "Operator Trip" }}</h2>
+      </div>
+      <span class="status-chip status-{{ trip.status }}">{{ trip.status }}</span>
+    </div>
+
+    <article class="operator-card">
+      <dl class="detail-grid">
+        <div><dt>Started</dt><dd>{{ trip.started_at }}</dd></div>
+        <div><dt>Ended</dt><dd>{{ trip.ended_at or "-" }}</dd></div>
+        <div><dt>Entry fee</dt><dd>{{ trip.entry_fee|money }}</dd></div>
+        <div><dt>Gas cost</dt><dd>{{ trip.gas_cost|money }}</dd></div>
+        <div><dt>Estimated total resale</dt><dd>{{ trip.estimated_total_resale|money }}</dd></div>
+        <div><dt>Estimated total net</dt><dd>{{ trip.estimated_total_net|money }}</dd></div>
+      </dl>
+      {% if trip.notes %}
+        <div class="note neutral-note">{{ trip.notes }}</div>
+      {% endif %}
+      <div class="status-strip compact-strip">
+        {% for status, count in trip.status_counts.items() %}
+          <span class="status-chip status-{{ status }}">{{ status }}: {{ count }}</span>
+        {% endfor %}
+      </div>
+      {% if trip.status == "active" %}
+        <div class="quick-actions">
+          <form method="post" action="{{ url_for('trip_complete', trip_id=trip.id) }}">
+            <button class="secondary-button" type="submit">Complete trip</button>
+          </form>
+          <form method="post" action="{{ url_for('trip_cancel', trip_id=trip.id) }}">
+            <button class="secondary-button" type="submit">Cancel trip</button>
+          </form>
+        </div>
+      {% endif %}
+    </article>
+  </section>
+
+  <section class="section-block">
+    <div class="section-title-row">
+      <h2>Trip Items</h2>
+      <span class="muted">{{ trip.trip_items|length }} items</span>
+    </div>
+    <div class="card-list">
+      {% for item in trip.trip_items %}
+        <article class="operator-card">
+          <div class="card-head">
+            <div>
+              <h3>{{ item.year }} {{ item.make }} {{ item.model }}</h3>
+              <p class="subline">{{ item.part_name }}</p>
+            </div>
+            <span class="status-chip status-{{ item.trip_item_status }}">{{ item.trip_item_status }}</span>
+          </div>
+          <dl class="stats-grid">
+            <div>
+              <dt>Estimated resale</dt>
+              <dd>{{ item.estimated_resale|money }}</dd>
+            </div>
+            <div>
+              <dt>Estimated net</dt>
+              <dd>{{ item.estimated_net_profit|money }}</dd>
+            </div>
+            <div>
+              <dt>Score</dt>
+              <dd>{{ item.score|score }}</dd>
+            </div>
+            <div>
+              <dt>Urgency</dt>
+              <dd>{{ item.urgency_score|score }}</dd>
+            </div>
+          </dl>
+          {% if item.quick_trip_actions and trip.status == "active" %}
+            <div class="quick-actions">
+              {% for status in item.quick_trip_actions %}
+                <form method="post" action="{{ url_for('trip_item_status', trip_id=trip.id, opportunity_id=item.opportunity_id) }}">
+                  <input type="hidden" name="status" value="{{ status }}">
+                  <button class="secondary-button" type="submit">Mark {{ status }}</button>
+                </form>
+              {% endfor %}
+            </div>
+          {% endif %}
+          <a class="tap-button" href="{{ url_for('opportunity', opportunity_id=item.opportunity_id) }}">Open opportunity</a>
+        </article>
+      {% endfor %}
+    </div>
+  </section>
+{% endblock %}

@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block content %}
+  <section class="hero-card">
+    <p class="eyebrow">Current Open Work</p>
+    <div class="hero-metrics">
+      <div class="metric">
+        <span class="metric-label">Open Opportunities</span>
+        <strong>{{ total_open }}</strong>
+      </div>
+      <div class="metric">
+        <span class="metric-label">Estimated Net</span>
+        <strong>{{ total_profit|money }}</strong>
+      </div>
+    </div>
+    <div class="status-strip">
+      {% for status, count in status_counts.items() %}
+        <span class="status-chip status-{{ status }}">{{ status }}: {{ count }}</span>
+      {% endfor %}
+    </div>
+    <div class="filter-row">
+      {% if include_closed %}
+        <a class="back-link" href="{{ url_for('index', include_test_data=1 if include_test_data else None) }}">Hide checked/pulled/skipped/closed</a>
+      {% else %}
+        <a class="back-link" href="{{ url_for('index', include_closed=1, include_test_data=1 if include_test_data else None) }}">Include checked/pulled/skipped/closed</a>
+      {% endif %}
+      {% if include_test_data %}
+        <a class="back-link" href="{{ url_for('index', include_closed=1 if include_closed else None) }}">Hide test/seed data</a>
+      {% else %}
+        <a class="back-link" href="{{ url_for('index', include_closed=1 if include_closed else None, include_test_data=1) }}">Show test/seed data (debug)</a>
+      {% endif %}
+    </div>
+  </section>
+
+  {% if active_trip %}
+    <section class="section-block">
+      <div class="section-title-row">
+        <h2>Active Trip</h2>
+        <span class="muted">{{ active_trip.branch_name or "Any branch" }}</span>
+      </div>
+      <article class="operator-card">
+        <dl class="stats-grid">
+          <div>
+            <dt>Status</dt>
+            <dd>{{ active_trip.status }}</dd>
+          </div>
+          <div>
+            <dt>Items</dt>
+            <dd>{{ active_trip.item_count }}</dd>
+          </div>
+        </dl>
+        <a class="tap-button" href="{{ url_for('trip', trip_id=active_trip.id) }}">Open active trip</a>
+      </article>
+    </section>
+  {% endif %}
+
+  <section class="section-block">
+    <article class="operator-card">
+      <h3>Browse all scraped cars</h3>
+      <p class="subline">Manual-research-first: open a car, see free candidate ideas, spend one search only when you choose.</p>
+      <a class="tap-button" href="{{ url_for('vehicles_catalogue') }}">Open vehicle catalogue</a>
+    </article>
+  </section>
+
+  <section class="section-block">
+    <div class="section-title-row">
+      <h2>Branches</h2>
+      <span class="muted">{{ branch_cards|length }} active</span>
+    </div>
+    {% if branch_cards %}
+      <div class="card-list">
+        {% for branch in branch_cards %}
+          <article class="operator-card">
+            <div class="card-head">
+              <h3>{{ branch.branch_name }}</h3>
+              <span class="badge">{{ branch.open_opportunity_count }} open</span>
+            </div>
+            <dl class="stats-grid">
+              <div>
+                <dt>Total estimated net</dt>
+                <dd>{{ branch.total_estimated_net_profit|money }}</dd>
+              </div>
+              <div>
+                <dt>Highest score</dt>
+                <dd>{{ branch.highest_score|score }}</dd>
+              </div>
+            </dl>
+            <div class="status-strip compact-strip">
+              <span class="status-chip status-open">open: {{ branch.open_count }}</span>
+              <span class="status-chip status-planned">planned: {{ branch.planned_count }}</span>
+              {% if include_closed %}
+                <span class="status-chip status-checked">checked: {{ branch.checked_count }}</span>
+                <span class="status-chip status-pulled">pulled: {{ branch.pulled_count }}</span>
+                <span class="status-chip status-skipped">skipped: {{ branch.skipped_count }}</span>
+                <span class="status-chip status-closed">closed: {{ branch.closed_count }}</span>
+              {% endif %}
+            </div>
+            <form method="post" action="{{ url_for('trip_start') }}">
+              <input type="hidden" name="branch_id" value="{{ branch.branch_id }}">
+              <button class="secondary-button full-width-button" type="submit">Start trip for branch</button>
+            </form>
+            <a class="tap-button" href="{{ url_for('branch', branch_id=branch.branch_id, include_closed=1 if include_closed else None) }}">Open branch</a>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <article class="operator-card empty-card">
+        <p>No open opportunities are saved right now.</p>
+      </article>
+    {% endif %}
+  </section>
+{% endblock %}

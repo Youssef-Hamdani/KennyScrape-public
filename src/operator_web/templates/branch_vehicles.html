@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block content %}
+  <section class="section-block">
+    <div class="section-title-row">
+      <div>
+        <a class="back-link" href="{{ url_for('index', include_closed=1 if include_closed else None) }}">Back to branches</a>
+        <h2>{{ branch_name }}</h2>
+      </div>
+      <div class="branch-header-actions">
+        <a class="back-link" href="{{ url_for('branch', branch_id=branch_id, view='parts', include_closed=1 if include_closed else None) }}">View parts list</a>
+        {% if include_closed %}
+          <a class="back-link" href="{{ url_for('branch', branch_id=branch_id) }}">Hide completed</a>
+        {% else %}
+          <a class="back-link" href="{{ url_for('branch', branch_id=branch_id, include_closed=1) }}">Include completed</a>
+        {% endif %}
+      </div>
+    </div>
+
+    <p class="muted">Showing top {{ shown_vehicle_count }} promising vehicles from {{ total_open_opportunities }} open opportunities.</p>
+
+    {% if active_trip %}
+      <article class="operator-card trip-summary-card">
+        <div class="card-head">
+          <div>
+            <h3>Active trip</h3>
+            <p class="subline">Started {{ active_trip.started_at }}</p>
+          </div>
+          <span class="status-chip status-{{ active_trip.status }}">{{ active_trip.status }}</span>
+        </div>
+        <a class="tap-button" href="{{ url_for('trip', trip_id=active_trip.id) }}">Open trip</a>
+      </article>
+    {% else %}
+      <form class="operator-card compact-form" method="post" action="{{ url_for('trip_start') }}">
+        <input type="hidden" name="branch_id" value="{{ branch_id }}">
+        <button class="tap-button" type="submit">Start trip for this branch</button>
+      </form>
+    {% endif %}
+
+    <div class="card-list">
+      {% for vehicle in vehicles %}
+        <article class="operator-card vehicle-card">
+          <a class="vehicle-photo-link" href="{{ url_for('vehicle', vehicle_id=vehicle.vehicle_id, include_closed=1 if include_closed else None) }}">
+            {% if vehicle.image_url %}
+              <img class="vehicle-photo" src="{{ vehicle.image_url }}" alt="{{ vehicle.year }} {{ vehicle.make }} {{ vehicle.model }}" loading="lazy">
+            {% else %}
+              <div class="vehicle-photo placeholder-photo">No photo</div>
+            {% endif %}
+          </a>
+
+          <div class="card-head">
+            <div>
+              <h3>{{ vehicle.year }} {{ vehicle.make }} {{ vehicle.model }}</h3>
+              <p class="subline">{{ vehicle.branch_name or branch_name }}</p>
+            </div>
+            <div class="badge-stack">
+              <span class="badge">{{ vehicle.opportunity_count }} parts</span>
+              {% if vehicle.has_contradiction %}
+                <span class="lane-badge lane-explore">⚠ contradiction</span>
+              {% endif %}
+            </div>
+          </div>
+
+          <dl class="stats-grid">
+            <div>
+              <dt>Exploit / Explore</dt>
+              <dd>{{ vehicle.exploit_count }} / {{ vehicle.explore_count }}</dd>
+            </div>
+            <div>
+              <dt>Estimated net</dt>
+              <dd>{{ vehicle.estimated_total_net|money }}</dd>
+            </div>
+            <div>
+              <dt>Best score</dt>
+              <dd>{{ vehicle.best_final_score|pct }}</dd>
+            </div>
+            <div>
+              <dt>Best urgency</dt>
+              <dd>{{ vehicle.best_urgency|pct }}</dd>
+            </div>
+          </dl>
+
+          <a class="tap-button" href="{{ url_for('vehicle', vehicle_id=vehicle.vehicle_id, include_closed=1 if include_closed else None) }}">Inspect vehicle</a>
+        </article>
+      {% endfor %}
+    </div>
+  </section>
+{% endblock %}

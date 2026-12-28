@@ -1,0 +1,38 @@
+{
+  "func": "navnode_fetch",
+  "tab": "catalog",
+  "groupname": "Body & Lamp Assembly",
+  "year": "2007",
+  "make": "CHRYSLER",
+  "model": "SEBRING",
+  "listings": [
+    {
+      "categoryname": "Body & Lamp Assembly",
+      "partname": "Sun Visor",
+      "manufacturername": "DORMAN",
+      "partnumber": "74430",
+      "price": "$48.79",
+      "currency": "USD",
+      "fitment": "Front; Gray; w/o Illuminated Mirror",
+      "href": "/en/parts/dorman,74430"
+    },
+    {
+      "categoryname": "Body & Lamp Assembly",
+      "partname": "Headlight Assembly",
+      "manufacturername": "TYC",
+      "partnumber": "20-6749-00",
+      "price": "$62.99",
+      "fitment": "Front Left (Driver Side)",
+      "href": "/en/parts/tyc,20674900"
+    },
+    {
+      "categoryname": "Electrical",
+      "partname": "Body Control Module",
+      "manufacturername": "MOPAR",
+      "partnumber": "RL026151AH",
+      "price": 189.0,
+      "fitment": "Requires programming",
+      "href": "https://www.rockauto.com/en/parts/mopar,rl026151ah"
+    }
+  ]
+}
