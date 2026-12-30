@@ -6,6 +6,7 @@ and "Taillight".
 """
 
 import re
+import unicodedata
 
 
 MAKE_ALIASES = {
@@ -127,7 +128,10 @@ def _part_words(text: str | None) -> list[str]:
 
 
 def _words(text: str | None) -> list[str]:
-    return [word for word in re.findall(r"[a-z0-9]+", str(text or "").lower()) if word != "and"]
+    # Split accents off their letters, so "Citroën" reads as "citroen".
+    plain = unicodedata.normalize("NFKD", str(text or "")).lower()
+    plain = "".join(character for character in plain if not unicodedata.combining(character))
+    return [word for word in re.findall(r"[a-z0-9]+", plain) if word != "and"]
 
 
 def _singular(word: str) -> str:

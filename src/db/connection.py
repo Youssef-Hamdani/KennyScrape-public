@@ -15,8 +15,8 @@ def get_connection(db_path: str | Path) -> sqlite3.Connection:
 # Create base tables/views/triggers, then apply lightweight migrations.
 def initialize_database(conn: sqlite3.Connection, schema_path: str | Path) -> None:
     schema_sql = Path(schema_path).read_text(encoding="utf-8")
-    # Upgrade old databases first. A new one has no tables to upgrade yet.
-    if _table_exists(conn, "branches"):
+    # Upgrade old databases first. A new or half-created one has nothing to upgrade yet.
+    if _table_exists(conn, "branches") and _table_exists(conn, "vehicles"):
         _apply_runtime_migrations(conn)
     conn.executescript(schema_sql)
     _apply_runtime_migrations(conn)

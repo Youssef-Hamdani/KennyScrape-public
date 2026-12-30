@@ -55,6 +55,9 @@ SHOULD_REJECT = [
     (2010, "dodge", "charger", "Battery Box", "Battery Charger Box Universal"),
 ]
 SHOULD_ACCEPT = [
+    # Sellers often leave accents out.
+    (2012, "Citroën", "C4", "Alternator", "2012 Citroen C4 Alternator"),
+    (2012, "Škoda", "200", "Alternator", "2012 Skoda 200 Alternator"),
     (2014, "chrysler", "200", "Alternator", "2011-2014 Chrysler 200 Alternator OEM"),
     (2014, "chrysler", "200", "ECU", "2014 Chrysler 200 ECU Engine Computer"),
     (2014, "ford", "f-150", "Alternator", "2014 Ford F150 Alternator"),
@@ -77,15 +80,31 @@ SHOULD_ACCEPT = [
 
 
 class FirstRunTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = Path(folder.name) / "new.db"
+
+    def _initialize(self):
+        conn = get_connection(self.path)
+        try:
+            initialize_database(conn, SCHEMA_PATH)
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM vehicles").fetchone()[0], 0)
+        finally:
+            conn.close()
+
     def test_new_database_can_be_created_and_reopened(self):
-        with tempfile.TemporaryDirectory() as folder:
-            conn = get_connection(Path(folder) / "new.db")
-            try:
-                initialize_database(conn, SCHEMA_PATH)
-                initialize_database(conn, SCHEMA_PATH)
-                self.assertEqual(conn.execute("SELECT COUNT(*) FROM vehicles").fetchone()[0], 0)
-            finally:
-                conn.close()
+        self._initialize()
+        self._initialize()
+
+    def test_interrupted_first_run_can_be_finished(self):
+        # The schema is written table by table, so a stop can leave only branches.
+        schema = SCHEMA_PATH.read_text(encoding="utf-8")
+        start = schema.index("CREATE TABLE IF NOT EXISTS branches")
+        conn = get_connection(self.path)
+        conn.executescript(schema[start:schema.index(";", start) + 1])
+        conn.close()
+        self._initialize()
 
 
 class TitleMatchTest(unittest.TestCase):
