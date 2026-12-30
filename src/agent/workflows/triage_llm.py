@@ -363,6 +363,8 @@ def _merge_candidate_part(
     return {
         "vehicle_part_id": part_analysis["vehicle_part_id"],
         "part_name": part_analysis["part_name"],
+        "yard_price": part_analysis["yard_price"],
+        "core_price": part_analysis["core_price"],
         "candidate_score": round(candidate_score, 4),
         "reason": merged_reason,
         "source": part_analysis["triage_source"],
