@@ -355,6 +355,9 @@ def _build_candidate_part(
     return {
         "vehicle_part_id": part["vehicle_part_id"],
         "part_name": part["part_name"],
+        # The market step subtracts these. Without them every part looks free.
+        "yard_price": part["yard_price"],
+        "core_price": part["core_price"],
         "candidate_score": candidate_score,
         "reason": candidate_reason,
         "source": triage_result["source"],

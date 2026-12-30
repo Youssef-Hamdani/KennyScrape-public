@@ -5,6 +5,12 @@ from statistics import mean, median
 
 from agent.opportunities.scoring import SCORING_WEIGHTS
 from agent.tools.tools import search_market_for_vehicle_part
+from agent.workflows.title_match import (
+    part_match_ratio,
+    title_names_make,
+    title_names_model,
+    title_names_part,
+)
 
 COMMON_GENERIC_PART_TOKENS = {
     "cover",
@@ -468,16 +474,13 @@ def _compute_liquidity_summary(filtered_items: list[dict]) -> dict:
 
 def _analyze_title_match(vehicle_summary: dict, candidate_part: dict, title: str | None) -> dict:
     normalized_title = (title or "").lower()
-    normalized_make = vehicle_summary["make"].lower()
-    normalized_model = vehicle_summary["model"].lower()
     normalized_year = str(vehicle_summary["year"])
-    part_tokens = _extract_part_tokens(candidate_part["part_name"])
+    part_name = candidate_part["part_name"]
 
-    make_match = normalized_make in normalized_title
-    model_match = normalized_model in normalized_title
+    make_match = title_names_make(vehicle_summary["make"], title)
+    model_match = title_names_model(vehicle_summary["make"], vehicle_summary["model"], title)
     year_match = normalized_year in normalized_title
-    part_token_matches = sum(1 for token in part_tokens if token in normalized_title)
-    part_match_score = min(part_token_matches / max(len(part_tokens), 1), 1.0)
+    part_match_score = part_match_ratio(part_name, title)
     score = (
         (0.30 if make_match else 0.0)
         + (0.30 if model_match else 0.0)
@@ -485,7 +488,8 @@ def _analyze_title_match(vehicle_summary: dict, candidate_part: dict, title: str
         + (0.25 * part_match_score)
     )
     incompatible = not make_match and not model_match
-    accepted = score >= 0.45 and not incompatible
+    # Make and year add confidence, but only the right part on the right model is proof.
+    accepted = model_match and title_names_part(part_name, title)
 
     return {
         "score": round(score, 4),
